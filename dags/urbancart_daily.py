@@ -16,6 +16,24 @@ Useful imports (Airflow 3):
 Your pipeline code is the `urbancart` package in include/ (it's on PYTHONPATH):
     from urbancart import files, transform, warehouse, report
 """
+
 from __future__ import annotations
 
 # TODO: T8-T10. Remember: no work at the top level of this file, only the DAG definition.
+from __future__ import annotations
+
+import pendulum
+from airflow.sdk import DAG, task
+
+with DAG(
+    dag_id="urbancart_daily",
+    schedule="0 6 * * *",
+    start_date=pendulum.datetime(2026, 12, 1, tz="Asia/Tashkent"),
+    catchup=False,
+) as dag:
+
+    @task
+    def test_task():
+        print("UrbanCart pipeline started")
+
+    test_task()
