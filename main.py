@@ -8,6 +8,7 @@ from include.urbancart.parsing import (
     parse_price,
     parse_discount,
 )
+from include.urbancart.transform import load_catalog, read_sales_file
 
 data_path = Path(__file__).with_name("data")
 
@@ -44,15 +45,20 @@ def main():
     # parse_price("0")
     # parse_price("-23.324")
 
-    parse_discount("0.5")
-    parse_discount("50%")
-    parse_discount("50.9%")
+    # parse_discount("0.5")
+    # parse_discount("50%")
+    # parse_discount("50.9%")
     # parse_discount("-20%")
     # parse_discount("100%")
-    parse_discount("")
-    parse_discount("0.15")
-    parse_discount("0.15")
-    parse_discount("0,15")
+    # parse_discount("")
+    # parse_discount("0.15")
+    # parse_discount("0.15")
+    # parse_discount("0,15")
+
+    catalog = load_catalog(landing_path)
+    read_sales_file(
+        landing_path / "sales" / "2026-12-06" / "S01.csv", "2026-12-01", catalog
+    )
 
 
 if __name__ == "__main__":

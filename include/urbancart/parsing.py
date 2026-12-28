@@ -26,7 +26,7 @@ def parse_sold_at(text: str) -> dt.datetime:
                 dtime = dtime.replace(tzinfo=ZoneInfo(LOCAL_TIMEZONE))
             else:
                 dtime = dtime.astimezone(ZoneInfo(LOCAL_TIMEZONE))
-            print(dtime)
+            # print(dtime)
             return dtime
         except Exception:
             continue
@@ -67,7 +67,9 @@ def parse_qty(text: str, unit: str) -> Decimal:
                 raise ValueError
 
             amount = int(text[:-3])
-            print(amount)
+            if amount == 0:
+                raise ValueError
+            # print(amount)
             return Decimal(amount)
 
         elif unit == "kg":
@@ -75,7 +77,9 @@ def parse_qty(text: str, unit: str) -> Decimal:
                 raise ValueError
 
             amount = parse_decimal(text[:-2])
-            print(amount)
+            if amount == Decimal("0"):
+                return ValueError
+            # print(amount)
             return amount
 
         raise ValueError
@@ -114,3 +118,7 @@ def parse_discount(text: str) -> Decimal:
         return amount
     except Exception:
         raise ValueError
+
+
+def normalise_sku(sku: str) -> str:
+    return sku.replace(" ", "").upper()
