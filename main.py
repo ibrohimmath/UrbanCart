@@ -1,4 +1,5 @@
 from pathlib import Path
+import psycopg2
 
 # from include.urbancart.files import list_sales_files, expected_stores, sales_ready
 from include.urbancart.parsing import (
@@ -8,7 +9,9 @@ from include.urbancart.parsing import (
     parse_price,
     parse_discount,
 )
+from include.urbancart.files import list_sales_files
 from include.urbancart.transform import load_catalog, read_sales_file
+from include.urbancart.warehouse import load_sales
 
 data_path = Path(__file__).with_name("data")
 
@@ -16,7 +19,7 @@ data_path = Path(__file__).with_name("data")
 def main():
     landing_path = data_path / "landing"
 
-    # list_sales_files(landing_path, "2026-12-12")
+    stores_path = list_sales_files(landing_path, "2026-12-06")
 
     # expected_store_ids = expected_stores(landing_path, "2026-12-06")
 
@@ -55,10 +58,15 @@ def main():
     # parse_discount("0.15")
     # parse_discount("0,15")
 
-    catalog = load_catalog(landing_path)
-    read_sales_file(
-        landing_path / "sales" / "2026-12-06" / "S01.csv", "2026-12-01", catalog
-    )
+    # catalog = load_catalog(landing_path)
+    # batches = {}
+    # for store_id, store_path in stores_path.items():
+    #     batch = read_sales_file(store_path, "2026-12-06", catalog)
+    #     batches[store_id] = batch
+
+    # DSN = "postgresql://urbancart:urbancart@localhost:5434/urbancart"
+    # with psycopg2.connect(DSN) as conn:
+    #     load_sales(conn, "2026-12-06", batches)
 
 
 if __name__ == "__main__":

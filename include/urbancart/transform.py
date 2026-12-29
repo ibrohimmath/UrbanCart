@@ -50,6 +50,7 @@ def read_sales_file(
         for ind, line in enumerate(file):
             # if ind == 10:
             # break
+
             lines_cnt += 1
             line_num = ind + 2
 
@@ -123,10 +124,10 @@ def read_sales_file(
             )
 
     # print(rows)
-    print(rejects)
+    # print(rejects)
 
     return Batch(
-        path.name,
+        file_name=path.name,
         rows=rows,
         rejects=rejects,
         rows_read=lines_cnt,
