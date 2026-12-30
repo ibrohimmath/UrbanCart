@@ -9,7 +9,7 @@ import csv
 
 def list_sales_files(landing_dir, business_date: dt.date) -> dict[str, Path]:
     """T1. {store_id: path} of the files that count for this business day (DATASET.md §2)."""
-    folder = landing_dir / "sales" / str(business_date)
+    folder = Path(landing_dir) / "sales" / str(business_date)
     storesWithPath: dict[str, Path] = {}
     storeVersions: dict[str, int] = {}
     for file in folder.glob("*.csv"):
@@ -44,7 +44,7 @@ def list_sales_files(landing_dir, business_date: dt.date) -> dict[str, Path]:
 
 def expected_stores(landing_dir, business_date: dt.date) -> list[str]:
     """T2. Sorted ids of the stores that are open on this business day (landing/stores.csv)."""
-    store_path = landing_dir / "stores.csv"
+    store_path = Path(landing_dir) / "stores.csv"
     expected_store_ids = set()
 
     with open(store_path, mode="r", newline="") as f:

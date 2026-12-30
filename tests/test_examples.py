@@ -93,24 +93,31 @@ def test_reexported_lines_are_wrong_date():
 
 
 # ---------------------------------------------------------------- T5 (needs a database)
-# DSN = os.environ.get("URBANCART_TEST_DSN")
+DSN = os.environ.get("URBANCART_TEST_DSN")
 
 
-# @pytest.mark.skipif(not DSN, reason="set URBANCART_TEST_DSN to run the database tests")
-# def test_load_sales_twice_no_duplicates():
-#     import psycopg2
-#     conn = psycopg2.connect(DSN)
-#     with conn.cursor() as cur:
-#         cur.execute("DROP SCHEMA IF EXISTS urbancart CASCADE")
-#     conn.commit()
-#     warehouse.create_tables(conn)
-#     day = D("2026-12-05")
-#     catalog = transform.load_catalog(LANDING)
-#     batches = {s: transform.read_sales_file(p, day, catalog)
-#                for s, p in files.list_sales_files(LANDING, day).items() if s in files.expected_stores(LANDING, day)}
-#     warehouse.load_sales(conn, day, batches)
-#     warehouse.load_sales(conn, day, batches)                      # a retry must not duplicate anything
-#     with conn.cursor() as cur:
-#         cur.execute("SELECT count(*) FROM urbancart.sales_lines WHERE business_date = %s", (day,))
-#         assert cur.fetchone()[0] == sum(len(b.rows) for b in batches.values())
-#     conn.close()
+@pytest.mark.skipif(not DSN, reason="set URBANCART_TEST_DSN to run the database tests")
+def test_load_sales_twice_no_duplicates():
+    import psycopg2
+
+    conn = psycopg2.connect(DSN)
+    with conn.cursor() as cur:
+        cur.execute("DROP SCHEMA IF EXISTS urbancart CASCADE")
+    conn.commit()
+    warehouse.create_tables(conn)
+    day = D("2026-12-05")
+    catalog = transform.load_catalog(LANDING)
+    batches = {
+        s: transform.read_sales_file(p, day, catalog)
+        for s, p in files.list_sales_files(LANDING, day).items()
+        if s in files.expected_stores(LANDING, day)
+    }
+    warehouse.load_sales(conn, day, batches)
+    warehouse.load_sales(conn, day, batches)  # a retry must not duplicate anything
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT count(*) FROM urbancart.sales_lines WHERE business_date = %s",
+            (day,),
+        )
+        assert cur.fetchone()[0] == sum(len(b.rows) for b in batches.values())
+    conn.close()

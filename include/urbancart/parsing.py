@@ -7,6 +7,7 @@ import datetime as dt
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+TZ = ZoneInfo("Asia/Tashkent")
 LOCAL_TIMEZONE = "Asia/Tashkent"
 
 
