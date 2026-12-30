@@ -167,4 +167,26 @@ def build_daily_summary(conn, business_date: dt.date) -> None:
 
 def check_quality(conn, business_date: dt.date, max_reject_rate: float) -> list[str]:
     """T7. [] when the day is fine, else e.g. ['HIGH_REJECTS:S08'] or ['NO_DATA']."""
-    raise NotImplementedError
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT COUNT(*) FROM urbancart.load_audit WHERE business_date=%s",
+            (business_date,),
+        )
+        (rows,) = cur.fetchone()
+        if int(rows) == 0:
+            return ["NO_DATA"]
+
+        cur.execute(
+            """
+            SELECT store_id
+            FROM urbancart.load_audit
+            WHERE business_date = %s
+              AND rows_read > 0
+              AND rows_rejected::numeric / rows_read > %s
+            ORDER BY store_id
+            """,
+            (business_date, max_reject_rate),
+        )
+        return [f"HIGH_REJECTS:{store_id}" for (store_id,) in cur.fetchall()]
+
+    return []

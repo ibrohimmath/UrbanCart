@@ -9,7 +9,7 @@ import csv
 
 def list_sales_files(landing_dir, business_date: dt.date) -> dict[str, Path]:
     """T1. {store_id: path} of the files that count for this business day (DATASET.md §2)."""
-    folder = Path(landing_dir / "sales" / business_date)
+    folder = landing_dir / "sales" / str(business_date)
     storesWithPath: dict[str, Path] = {}
     storeVersions: dict[str, int] = {}
     for file in folder.glob("*.csv"):
@@ -47,13 +47,16 @@ def expected_stores(landing_dir, business_date: dt.date) -> list[str]:
     store_path = landing_dir / "stores.csv"
     expected_store_ids = set()
 
-    with open(store_path, mode="r") as f:
+    with open(store_path, mode="r", newline="") as f:
         files = csv.DictReader(f)
 
         for line in files:
-            if line["opened_on"] <= business_date and (
-                line["closed_on"] == "" or line["closed_on"] > business_date
-            ):
+            opened = dt.date.fromisoformat(line["opened_on"])
+            closed = (
+                dt.date.fromisoformat(line["closed_on"]) if line["closed_on"] else None
+            )
+
+            if opened <= business_date and (closed is None or closed > business_date):
                 expected_store_ids.add(line["store_id"])
 
     # print(expected_store_ids)

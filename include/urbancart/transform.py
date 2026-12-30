@@ -41,12 +41,14 @@ def read_sales_file(
     recorded = set()
     rows = []
     rejects = []
-    folder_date = path.parent.name
     lines_cnt = 0
     duplicates_cnt = 0
 
-    with open(path, mode="r") as f:
-        file = csv.DictReader(f)
+    with open(path, newline="", encoding="utf-8") as f:
+        header = f.readline()
+        f.seek(0)
+        delimiter = ";" if ";" in header else ","
+        file = csv.DictReader(f, delimiter=delimiter)
         for ind, line in enumerate(file):
             # if ind == 10:
             # break
@@ -56,12 +58,12 @@ def read_sales_file(
 
             try:
                 parsed_datetime = parsing.parse_sold_at(line["sold_at"])
-            except:
+            except ValueError:
                 rejects.append((line_num, "BAD_TIMESTAMP"))
                 continue
 
-            business_date = parsing.business_date_of(parsed_datetime)
-            if str(business_date) != str(folder_date):
+            row_business_date = parsing.business_date_of(parsed_datetime)
+            if str(row_business_date) != str(business_date):
                 rejects.append((line_num, "WRONG_DATE"))
                 continue
 
@@ -74,15 +76,15 @@ def read_sales_file(
             unit = catalog[sku_normalised]
             try:
                 if unit == "pcs":
-                    qty = parsing.parse_int(qty)
+                    qty = Decimal(parsing.parse_int(qty))
                 elif unit == "kg":
                     qty = parsing.parse_decimal(qty)
 
-                if qty <= Decimal("0"):
+                if qty == Decimal("0"):
                     rejects.append((line_num, "BAD_QTY"))
                     continue
 
-            except:
+            except ValueError:
                 rejects.append((line_num, "BAD_QTY"))
                 continue
 
@@ -91,13 +93,13 @@ def read_sales_file(
                 if price <= 0:
                     rejects.append((line_num, "BAD_PRICE"))
                     continue
-            except Exception:
+            except ValueError:
                 rejects.append((line_num, "BAD_PRICE"))
                 continue
 
             try:
                 discount = parsing.parse_discount(line["discount"])
-            except Exception:
+            except ValueError:
                 rejects.append((line_num, "BAD_DISCOUNT"))
                 continue
 
@@ -112,7 +114,7 @@ def read_sales_file(
             rows.append(
                 {
                     "receipt_id": line["receipt_id"],
-                    "line_no": line["line_no"],
+                    "line_no": int(line["line_no"]),
                     "sold_at": parsed_datetime,
                     "sku": sku_normalised,
                     "qty": qty,

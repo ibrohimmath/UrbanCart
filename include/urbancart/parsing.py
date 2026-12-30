@@ -60,31 +60,12 @@ def parse_int(text: str) -> int:
 
 
 def parse_qty(text: str, unit: str) -> Decimal:
-    """Not 0; a whole number when unit == 'pcs'. Negative = refund."""
-    try:
-        if unit == "pcs":
-            if not text.endswith("pcs"):
-                raise ValueError
-
-            amount = int(text[:-3])
-            if amount == 0:
-                raise ValueError
-            # print(amount)
-            return Decimal(amount)
-
-        elif unit == "kg":
-            if not text.endswith("kg"):
-                raise ValueError
-
-            amount = parse_decimal(text[:-2])
-            if amount == Decimal("0"):
-                return ValueError
-            # print(amount)
-            return amount
-
+    amount = parse_decimal(text)
+    if amount == Decimal("0"):
         raise ValueError
-    except Exception:
+    if unit == "pcs" and amount != amount.to_integral_value():
         raise ValueError
+    return amount
 
 
 def parse_price(text: str) -> Decimal:

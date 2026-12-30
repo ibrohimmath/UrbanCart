@@ -1,7 +1,7 @@
 from pathlib import Path
 import psycopg2
 
-# from include.urbancart.files import list_sales_files, expected_stores, sales_ready
+from include.urbancart.files import list_sales_files, expected_stores, sales_ready
 from include.urbancart.parsing import (
     parse_sold_at,
     parse_decimal,
@@ -11,19 +11,23 @@ from include.urbancart.parsing import (
 )
 from include.urbancart.files import list_sales_files
 from include.urbancart.transform import load_catalog, read_sales_file
-from include.urbancart.warehouse import load_sales, build_daily_summary
+from include.urbancart.warehouse import load_sales, build_daily_summary, check_quality
+from include.urbancart.report import build_report
+
+import datetime as dt
 
 data_path = Path(__file__).with_name("data")
 
 
 def main():
     landing_path = data_path / "landing"
+    business_date = "2026-12-06"
+    business_date_dt = dt.date.fromisoformat(business_date)
 
-    # stores_path = list_sales_files(landing_path, "2026-12-06")
+    expected_store_ids = expected_stores(landing_path, business_date_dt)
+    stores_path = list_sales_files(landing_path, business_date_dt)
 
-    # expected_store_ids = expected_stores(landing_path, "2026-12-06")
-
-    # sales_ready(landing_path, "2026-12-06", 0.5)
+    # sales_ready(landing_path, business_date, 0.5)
 
     # parse_sold_at("2026-12-05T14:40:47")
     # parse_sold_at("2026-12-05 14:40:47")
@@ -61,13 +65,15 @@ def main():
     # catalog = load_catalog(landing_path)
     # batches = {}
     # for store_id, store_path in stores_path.items():
-    #     batch = read_sales_file(store_path, "2026-12-06", catalog)
+    #     batch = read_sales_file(store_path, business_date, catalog)
     #     batches[store_id] = batch
 
     DSN = "postgresql://urbancart:urbancart@localhost:5434/urbancart"
     with psycopg2.connect(DSN) as conn:
-        #     load_sales(conn, "2026-12-06", batches)
-        build_daily_summary(conn, "2026-12-06")
+        # load_sales(conn, business_date, batches)
+        # build_daily_summary(conn, business_date)
+        print(check_quality(conn, business_date_dt, 0.0001))
+        print(build_report(conn, business_date_dt, expected_store_ids, stores_path))
 
 
 if __name__ == "__main__":
