@@ -132,7 +132,37 @@ def load_sales(conn, business_date, batches):
 
 def build_daily_summary(conn, business_date: dt.date) -> None:
     """T6. (Re)build daily_store_sales for this business day."""
-    raise NotImplementedError
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM urbancart.daily_store_sales WHERE business_date = %s",
+                (business_date,),
+            )
+            cur.execute(
+                """
+                INSERT INTO urbancart.daily_store_sales
+                    (business_date, store_id, receipts, items,
+                     gross_amount, refunds_amount, net_amount)
+                SELECT
+                    la.business_date,
+                    la.store_id,
+                    COALESCE(COUNT(DISTINCT sl.receipt_id) FILTER (WHERE sl.qty > 0), 0),
+                    COALESCE(SUM(sl.qty) FILTER (WHERE sl.qty > 0), 0),
+                    COALESCE(SUM(sl.amount) FILTER (WHERE sl.qty > 0), 0),
+                    COALESCE(-SUM(sl.amount) FILTER (WHERE sl.qty < 0), 0),
+                    COALESCE(SUM(sl.amount), 0)
+                FROM urbancart.load_audit la
+                LEFT JOIN urbancart.sales_lines sl
+                    ON sl.business_date = la.business_date AND sl.store_id = la.store_id
+                WHERE la.business_date = %s
+                GROUP BY la.business_date, la.store_id
+                """,
+                (business_date,),
+            )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
 
 def check_quality(conn, business_date: dt.date, max_reject_rate: float) -> list[str]:

@@ -11,7 +11,7 @@ from include.urbancart.parsing import (
 )
 from include.urbancart.files import list_sales_files
 from include.urbancart.transform import load_catalog, read_sales_file
-from include.urbancart.warehouse import load_sales
+from include.urbancart.warehouse import load_sales, build_daily_summary
 
 data_path = Path(__file__).with_name("data")
 
@@ -19,7 +19,7 @@ data_path = Path(__file__).with_name("data")
 def main():
     landing_path = data_path / "landing"
 
-    stores_path = list_sales_files(landing_path, "2026-12-06")
+    # stores_path = list_sales_files(landing_path, "2026-12-06")
 
     # expected_store_ids = expected_stores(landing_path, "2026-12-06")
 
@@ -64,9 +64,10 @@ def main():
     #     batch = read_sales_file(store_path, "2026-12-06", catalog)
     #     batches[store_id] = batch
 
-    # DSN = "postgresql://urbancart:urbancart@localhost:5434/urbancart"
-    # with psycopg2.connect(DSN) as conn:
-    #     load_sales(conn, "2026-12-06", batches)
+    DSN = "postgresql://urbancart:urbancart@localhost:5434/urbancart"
+    with psycopg2.connect(DSN) as conn:
+        #     load_sales(conn, "2026-12-06", batches)
+        build_daily_summary(conn, "2026-12-06")
 
 
 if __name__ == "__main__":
