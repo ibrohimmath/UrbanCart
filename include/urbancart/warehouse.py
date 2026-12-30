@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import datetime as dt
-import math
 
 SCHEMA_SQL = """
 CREATE SCHEMA IF NOT EXISTS urbancart;
@@ -187,6 +186,5 @@ def check_quality(conn, business_date: dt.date, max_reject_rate: float) -> list[
             """,
             (business_date, max_reject_rate),
         )
-        return [f"HIGH_REJECTS:{store_id}" for (store_id,) in cur.fetchall()]
 
-    return []
+        return [f"HIGH_REJECTS:{store_id}" for (store_id,) in cur.fetchall()]

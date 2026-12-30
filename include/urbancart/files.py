@@ -47,7 +47,7 @@ def expected_stores(landing_dir, business_date: dt.date) -> list[str]:
     store_path = Path(landing_dir) / "stores.csv"
     expected_store_ids = set()
 
-    with open(store_path, mode="r", newline="") as f:
+    with open(store_path, mode="r", newline="", encoding="utf-8") as f:
         files = csv.DictReader(f)
 
         for line in files:
@@ -57,7 +57,7 @@ def expected_stores(landing_dir, business_date: dt.date) -> list[str]:
             )
 
             if opened <= business_date and (closed is None or closed > business_date):
-                expected_store_ids.add(line["store_id"])
+                expected_store_ids.add(line["store_id"].strip().upper())
 
     # print(expected_store_ids)
     return sorted(expected_store_ids)

@@ -185,7 +185,7 @@ with DAG(
         task_id="wait_for_sales",
         python_callable=_wait_for_sales,
         mode="reschedule",
-        poke_interval=20,  # 10 minutes, in seconds
+        poke_interval=600,  # 10 minutes, in seconds
         timeout=10800,  # 3 hours, in seconds
     )
 
