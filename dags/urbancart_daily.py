@@ -17,7 +17,6 @@ Your pipeline code is the `urbancart` package in include/ (it's on PYTHONPATH):
     from urbancart import files, transform, warehouse, report
 """
 
-# TODO: T8-T10. Remember: no work at the top level of this file, only the DAG definition.
 from __future__ import annotations
 
 import datetime as dt
@@ -25,11 +24,10 @@ import json
 from pathlib import Path
 
 import pendulum
-from airflow import DAG
-from airflow.exceptions import AirflowFailException
-from airflow.models import Variable
-from airflow.operators.python import PythonOperator
-from airflow.sensors.python import PythonSensor
+from airflow.sdk import DAG, Variable
+from airflow.sdk.exceptions import AirflowFailException
+from airflow.providers.standard.operators.python import PythonOperator
+from airflow.providers.standard.sensors.python import PythonSensor
 
 TASHKENT = "Asia/Tashkent"
 
@@ -38,7 +36,7 @@ def _business_date(logical_date: pendulum.DateTime) -> dt.date:
     """The run at 06:00 on D loads business day D-1 (business day ends 04:00 on D).
     Airflow 3: a cron run's logical_date IS the timestamp it fires at, so the 6 Dec
     06:00 run has logical_date 2026-12-06 — subtract one day to get the business day."""
-    return logical_date.in_timezone(TASHKENT).date() - dt.timedelta(days=1)
+    return pendulum.instance(logical_date).in_timezone(TASHKENT).date() - dt.timedelta(days=1)
 
 
 def _get_conn():
@@ -49,34 +47,37 @@ def _get_conn():
 
 
 def _wait_for_sales(**context) -> bool:
-    from include.urbancart.files import sales_ready
+    from urbancart.files import sales_ready
 
     business_date = _business_date(context["logical_date"])
     landing_dir = Variable.get(
-        "urbancart_landing_dir", default_var="/opt/airflow/data/landing"
+        "urbancart_landing_dir", default="/opt/airflow/data/landing"
     )
-    min_share = float(Variable.get("urbancart_min_store_share", default_var="0.8"))
+    min_share = float(Variable.get("urbancart_min_store_share", default="0.8"))
     return sales_ready(landing_dir, business_date, min_share)
 
 
 def _create_tables_task(**context) -> None:
-    from include.urbancart.warehouse import create_tables
+    from urbancart.warehouse import create_tables
 
     conn = _get_conn()
     try:
         create_tables(conn)
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
 
 def _load_sales_task(**context) -> dict:
-    from include.urbancart.files import expected_stores, list_sales_files
-    from include.urbancart.transform import load_catalog, read_sales_file
-    from include.urbancart.warehouse import load_sales
+    from urbancart.files import expected_stores, list_sales_files
+    from urbancart.transform import load_catalog, read_sales_file
+    from urbancart.warehouse import load_sales
 
     business_date = _business_date(context["logical_date"])
     landing_dir = Variable.get(
-        "urbancart_landing_dir", default_var="/opt/airflow/data/landing"
+        "urbancart_landing_dir", default="/opt/airflow/data/landing"
     )
 
     expected = set(expected_stores(landing_dir, business_date))
@@ -105,16 +106,22 @@ def _load_sales_task(**context) -> dict:
 
 
 def _check_quality_task(**context) -> None:
-    from include.urbancart.warehouse import check_quality
+    from urbancart.warehouse import check_quality, clear_daily_summary
 
     business_date = _business_date(context["logical_date"])
     max_reject_rate = float(
-        Variable.get("urbancart_max_reject_rate", default_var="0.05")
+        Variable.get("urbancart_max_reject_rate", default="0.05")
     )
 
     conn = _get_conn()
     try:
         problems = check_quality(conn, business_date, max_reject_rate)
+        if problems:
+            clear_daily_summary(conn, business_date)
+            reports_dir = Path(Variable.get(
+                "urbancart_reports_dir", default="/opt/airflow/reports"
+            ))
+            (reports_dir / f"{business_date.isoformat()}.json").unlink(missing_ok=True)
     finally:
         conn.close()
 
@@ -126,7 +133,7 @@ def _check_quality_task(**context) -> None:
 
 
 def _build_daily_summary_task(**context) -> None:
-    from include.urbancart.warehouse import build_daily_summary
+    from urbancart.warehouse import build_daily_summary
 
     business_date = _business_date(context["logical_date"])
     conn = _get_conn()
@@ -137,15 +144,15 @@ def _build_daily_summary_task(**context) -> None:
 
 
 def _write_report_task(**context) -> None:
-    from include.urbancart.files import expected_stores, list_sales_files
-    from include.urbancart.report import build_report
+    from urbancart.files import expected_stores, list_sales_files
+    from urbancart.report import build_report
 
     business_date = _business_date(context["logical_date"])
     landing_dir = Variable.get(
-        "urbancart_landing_dir", default_var="/opt/airflow/data/landing"
+        "urbancart_landing_dir", default="/opt/airflow/data/landing"
     )
     reports_dir = Variable.get(
-        "urbancart_reports_dir", default_var="/opt/airflow/reports"
+        "urbancart_reports_dir", default="/opt/airflow/reports"
     )
 
     expected = expected_stores(landing_dir, business_date)
@@ -160,7 +167,7 @@ def _write_report_task(**context) -> None:
     out_dir = Path(reports_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / f"{business_date.isoformat()}.json").write_text(
-        json.dumps(report, indent=2)
+        json.dumps(report, indent=2), encoding="utf-8"
     )
 
 

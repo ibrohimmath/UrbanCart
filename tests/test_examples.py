@@ -65,6 +65,7 @@ def test_numbers():
     assert parsing.parse_decimal("0,848") == Decimal("0.848")
     assert parsing.parse_discount("15%") == Decimal("0.15")
     assert parsing.parse_discount("") == 0
+    assert parsing.parse_qty("3.0", "pcs") == Decimal("3")
     with pytest.raises(ValueError):
         parsing.parse_qty("1.5", "pcs")
     with pytest.raises(ValueError):

@@ -10,26 +10,31 @@ def build_report(
     conn, business_date: dt.date, expected: list[str], files: dict
 ) -> dict:
     """T7. The report dict of DATASET.md §5."""
-    with conn.cursor() as cur:
-        cur.execute(
-            """SELECT store_id, rows_loaded, rows_rejected, duplicates
-               FROM urbancart.load_audit WHERE business_date = %s""",
-            (business_date,),
-        )
-        audit_rows = cur.fetchall()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """SELECT store_id, rows_loaded, rows_rejected, duplicates
+                   FROM urbancart.load_audit WHERE business_date = %s""",
+                (business_date,),
+            )
+            audit_rows = cur.fetchall()
 
-        cur.execute(
-            """SELECT reason, COUNT(*) FROM urbancart.rejects
-               WHERE business_date = %s GROUP BY reason""",
-            (business_date,),
-        )
-        reason_rows = cur.fetchall()
+            cur.execute(
+                """SELECT reason, COUNT(*) FROM urbancart.rejects
+                   WHERE business_date = %s GROUP BY reason""",
+                (business_date,),
+            )
+            reason_rows = cur.fetchall()
 
-        cur.execute(
-            "SELECT COALESCE(SUM(net_amount), 0) FROM urbancart.daily_store_sales WHERE business_date = %s",
-            (business_date,),
-        )
-        (net_amount,) = cur.fetchone()
+            cur.execute(
+                "SELECT COALESCE(SUM(net_amount), 0) FROM urbancart.daily_store_sales WHERE business_date = %s",
+                (business_date,),
+            )
+            (net_amount,) = cur.fetchone()
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
     loaded_stores = sorted(r[0] for r in audit_rows)
 

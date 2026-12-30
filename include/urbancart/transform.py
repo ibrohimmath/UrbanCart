@@ -36,8 +36,7 @@ def read_sales_file(
     path: Path, business_date: dt.date, catalog: dict[str, str]
 ) -> Batch:
     """T4. Read one POS file: valid de-duplicated rows, rejects with line numbers (DATASET.md §2)."""
-    # print(catalog.keys())
-    # (receipt_id, line_no)
+    path = Path(path)
     recorded = set()
     rows = []
     rejects = []
@@ -48,13 +47,16 @@ def read_sales_file(
         header = f.readline()
         f.seek(0)
         delimiter = ";" if ";" in header else ","
-        file = csv.DictReader(f, delimiter=delimiter)
-        for ind, line in enumerate(file):
-            # if ind == 10:
-            # break
-
+        reader = csv.reader(f, delimiter=delimiter)
+        fieldnames = next(reader, [])
+        next_line_number = reader.line_num + 1
+        for values in reader:
+            line_num = next_line_number
+            next_line_number = reader.line_num + 1
+            if not values:
+                continue
+            line = dict(zip(fieldnames, values))
             lines_cnt += 1
-            line_num = ind + 2
 
             try:
                 parsed_datetime = parsing.parse_sold_at(line["sold_at"])
@@ -63,7 +65,7 @@ def read_sales_file(
                 continue
 
             row_business_date = parsing.business_date_of(parsed_datetime)
-            if str(row_business_date) != str(business_date):
+            if row_business_date != business_date:
                 rejects.append((line_num, "WRONG_DATE"))
                 continue
 
@@ -72,27 +74,15 @@ def read_sales_file(
                 rejects.append((line_num, "UNKNOWN_SKU"))
                 continue
 
-            qty = line["qty"]
             unit = catalog[sku_normalised]
             try:
-                if unit == "pcs":
-                    qty = Decimal(parsing.parse_int(qty))
-                elif unit == "kg":
-                    qty = parsing.parse_decimal(qty)
-
-                if qty == Decimal("0"):
-                    rejects.append((line_num, "BAD_QTY"))
-                    continue
-
+                qty = parsing.parse_qty(line["qty"], unit)
             except ValueError:
                 rejects.append((line_num, "BAD_QTY"))
                 continue
 
             try:
                 price = parsing.parse_price(line["unit_price"])
-                if price <= 0:
-                    rejects.append((line_num, "BAD_PRICE"))
-                    continue
             except ValueError:
                 rejects.append((line_num, "BAD_PRICE"))
                 continue
@@ -103,18 +93,20 @@ def read_sales_file(
                 rejects.append((line_num, "BAD_DISCOUNT"))
                 continue
 
-            if (line["receipt_id"], line["line_no"]) in recorded:
+            line_no = int(line["line_no"])
+            key = (line["receipt_id"], line_no)
+            if key in recorded:
                 duplicates_cnt += 1
                 continue
 
-            amount = Decimal(qty) * price * (1 - discount)
+            amount = qty * price * (1 - discount)
             amount = amount.quantize(Decimal("0.01"), ROUND_HALF_UP)
 
-            recorded.add((line["receipt_id"], line["line_no"]))
+            recorded.add(key)
             rows.append(
                 {
                     "receipt_id": line["receipt_id"],
-                    "line_no": int(line["line_no"]),
+                    "line_no": line_no,
                     "sold_at": parsed_datetime,
                     "sku": sku_normalised,
                     "qty": qty,

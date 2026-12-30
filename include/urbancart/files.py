@@ -5,41 +5,30 @@ from __future__ import annotations
 import datetime as dt
 from pathlib import Path
 import csv
+import re
 
 
 def list_sales_files(landing_dir, business_date: dt.date) -> dict[str, Path]:
     """T1. {store_id: path} of the files that count for this business day (DATASET.md §2)."""
     folder = Path(landing_dir) / "sales" / str(business_date)
-    storesWithPath: dict[str, Path] = {}
-    storeVersions: dict[str, int] = {}
-    for file in folder.glob("*.csv"):
-        if file.stat().st_size == 0:
+    if not folder.is_dir():
+        return {}
+
+    selected: dict[str, Path] = {}
+    versions: dict[str, int] = {}
+    for path in sorted(folder.iterdir()):
+        match = re.fullmatch(
+            r"([a-z0-9_-]+?)(?:_v([0-9]+))?\.csv", path.name, re.IGNORECASE
+        )
+        if match is None or not path.is_file() or path.stat().st_size == 0:
             continue
-        file_str = str(file.name).split(".")[0]
-        if "_v" in file_str:
-            file_str, version = file_str.split("_v")
-            version = int(version)
-            file_str_upp = file_str.upper()
-            if (
-                file_str_upp not in storesWithPath
-                or version > storeVersions[file_str_upp]
-            ):
-                # print(file_str_upp, file)
-                storesWithPath[file_str_upp] = file
-                storeVersions[file_str_upp] = version
+        store_id = match.group(1).upper()
+        version = int(match.group(2) or 1)
+        if version > versions.get(store_id, 0):
+            selected[store_id] = path
+            versions[store_id] = version
 
-            continue
-
-        file_str_upp = file_str.upper()
-
-        # assert (
-        #     file_str_upp not in storesWithPath or storeVersions[file_str_upp] > 1
-        # ), "duplicate exists"
-        if file_str_upp not in storesWithPath:
-            storesWithPath[file_str_upp] = file
-            storeVersions[file_str_upp] = 1
-
-    return storesWithPath
+    return selected
 
 
 def expected_stores(landing_dir, business_date: dt.date) -> list[str]:

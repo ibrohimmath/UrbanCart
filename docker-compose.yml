@@ -36,7 +36,7 @@ services:
       AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: "30"             # pick up new DAG files within 30 s
       # The warehouse CONNECTION. Airflow reads connections from AIRFLOW_CONN_<ID> variables:
       AIRFLOW_CONN_URBANCART_DW: postgresql://urbancart:urbancart@postgres:5432/urbancart
-      PYTHONPATH: /opt/airflow/                           # so DAGs can `import urbancart`
+      PYTHONPATH: /opt/airflow/include
     volumes:
       - ./dags:/opt/airflow/dags
       - ./include:/opt/airflow/include

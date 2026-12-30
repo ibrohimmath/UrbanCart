@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from decimal import Decimal
 
 SCHEMA_SQL = """
 CREATE SCHEMA IF NOT EXISTS urbancart;
@@ -62,23 +63,21 @@ def create_tables(conn) -> None:
 
 
 def load_sales(conn, business_date, batches):
-    create_tables(conn)
     try:
         with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM urbancart.sales_lines WHERE business_date=%s",
+                (business_date,),
+            )
+            cur.execute(
+                "DELETE FROM urbancart.rejects WHERE business_date=%s",
+                (business_date,),
+            )
+            cur.execute(
+                "DELETE FROM urbancart.load_audit WHERE business_date=%s",
+                (business_date,),
+            )
             for store_id, batch in batches.items():
-                cur.execute(
-                    "DELETE FROM urbancart.sales_lines WHERE business_date=%s AND store_id=%s",
-                    (business_date, store_id),
-                )
-                cur.execute(
-                    "DELETE FROM urbancart.rejects WHERE business_date=%s AND store_id=%s",
-                    (business_date, store_id),
-                )
-                cur.execute(
-                    "DELETE FROM urbancart.load_audit WHERE business_date=%s AND store_id=%s",
-                    (business_date, store_id),
-                )
-
                 for row in batch.rows:
                     cur.execute(
                         """INSERT INTO urbancart.sales_lines
@@ -166,25 +165,36 @@ def build_daily_summary(conn, business_date: dt.date) -> None:
 
 def check_quality(conn, business_date: dt.date, max_reject_rate: float) -> list[str]:
     """T7. [] when the day is fine, else e.g. ['HIGH_REJECTS:S08'] or ['NO_DATA']."""
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT COUNT(*) FROM urbancart.load_audit WHERE business_date=%s",
-            (business_date,),
-        )
-        (rows,) = cur.fetchone()
-        if int(rows) == 0:
-            return ["NO_DATA"]
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT store_id, rows_read, rows_rejected "
+                "FROM urbancart.load_audit WHERE business_date=%s ORDER BY store_id",
+                (business_date,),
+            )
+            audit_rows = cur.fetchall()
+        threshold = Decimal(str(max_reject_rate))
+        problems = [
+            f"HIGH_REJECTS:{store_id}"
+            for store_id, rows_read, rows_rejected in audit_rows
+            if rows_read > 0 and rows_rejected > threshold * rows_read
+        ] if audit_rows else ["NO_DATA"]
+        conn.commit()
+        return problems
+    except Exception:
+        conn.rollback()
+        raise
 
-        cur.execute(
-            """
-            SELECT store_id
-            FROM urbancart.load_audit
-            WHERE business_date = %s
-              AND rows_read > 0
-              AND rows_rejected::numeric / rows_read > %s
-            ORDER BY store_id
-            """,
-            (business_date, max_reject_rate),
-        )
 
-        return [f"HIGH_REJECTS:{store_id}" for (store_id,) in cur.fetchall()]
+def clear_daily_summary(conn, business_date: dt.date) -> None:
+    """Withdraw a previously published day when its quality gate fails on a rerun."""
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM urbancart.daily_store_sales WHERE business_date=%s",
+                (business_date,),
+            )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise

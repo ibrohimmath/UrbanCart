@@ -45,17 +45,13 @@ def business_date_of(ts: dt.datetime) -> dt.date:
 def parse_decimal(text: str) -> Decimal:
     """'12500' -> 12500, '0,848' -> 0.848, '-2' -> -2. Anything else -> ValueError."""
     # print(text)
-    if re.match(r"^-?\d+$", text):
-        return Decimal(text)
-    if re.match(r"^-?\d+[.,]\d+$", text):
-        text = text.replace(",", ".")
-        parsed_val = Decimal(text)
-        return parsed_val
+    if re.fullmatch(r"-?[0-9]+(?:[.,][0-9]+)?", text):
+        return Decimal(text.replace(",", "."))
     raise ValueError
 
 
 def parse_int(text: str) -> int:
-    if re.match(r"^-?\d+$", text):
+    if re.fullmatch(r"-?[0-9]+", text):
         return int(text)
     raise ValueError
 

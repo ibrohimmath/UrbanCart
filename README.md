@@ -78,6 +78,13 @@ pip install -r requirements-dev.txt
 PYTHONPATH=include pytest -q                            # Windows: set PYTHONPATH=include
 ```
 
+The regression tests also cover filename casing, validation order, refunds, physical CSV line
+numbers, replacement loads, transaction rollback, and reconciliation of all 14 supplied days.
+Database tests require `URBANCART_TEST_DSN` pointing to a **disposable PostgreSQL database**:
+they reset its `urbancart` schema. Never point them at a warehouse whose contents you need to keep.
+With that variable set, run the same pytest command. DAG configuration and task integration tests
+also run when Airflow and its standard/Postgres providers are installed; otherwise they are skipped.
+
 ### Part B: run your DAG
 
 Run one day from the command line. This is the fastest way to debug: logs go straight to your
